@@ -66,9 +66,9 @@ spec:
                 enabled: false
             resources:
               requests:
-                memory: 2Gi
+                memory: 512Mi
               limits:
-                memory: 16Gi
+                memory: 2Gi
     service:
       app:
         ports:

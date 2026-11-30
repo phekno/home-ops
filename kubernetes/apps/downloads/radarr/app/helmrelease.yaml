@@ -68,9 +68,9 @@ spec:
               capabilities: { drop: ["ALL"] }
             resources:
               requests:
-                memory: 2Gi
+                memory: 256Mi
               limits:
-                memory: 16Gi
+                memory: 1Gi
     service:
       app:
         ports:
