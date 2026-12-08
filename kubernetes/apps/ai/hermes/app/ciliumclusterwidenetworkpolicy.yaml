@@ -1,0 +1,29 @@
+---
+# Only Hermes (and gatus's /api/tags health check) may reach Ollama on the
+# gaming rig. Pod egress is masqueraded
+# to the node IP, so the rig's Windows Firewall (k8s nodes only) can't tell
+# pods apart; without this, any pod could use Ollama's API, including
+# replacing the model Hermes runs on (/api/create, /api/pull).
+# Deny-only policy: it doesn't put other pods into default-deny.
+# Not covered: host-network pods (Cilium host firewall is off); today that's
+# only control-plane components, cilium itself and node-exporter.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumclusterwidenetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ollama-only-from-hermes
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:app.kubernetes.io/name
+        operator: NotIn
+        values: [hermes, gatus]
+  enableDefaultDeny:
+    egress: false
+    ingress: false
+  egressDeny:
+    - toCIDR: [10.100.10.96/32]
+      toPorts:
+        - ports:
+            - port: "11434"
+              protocol: TCP
