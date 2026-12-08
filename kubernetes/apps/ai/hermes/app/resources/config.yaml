@@ -4,13 +4,13 @@
 # be changed from the UI. Keys checked against Hermes v1.0.0 docs/source.
 
 # --- Models -----------------------------------------------------------------
-# Primary: Bedrock in the personal AWS account. Credentials come from the
-# boto3 default chain -> IMDS -> aws_signing_helper sidecar (Roles Anywhere).
-# Bare model IDs fail on-demand; use the us. inference profiles the
-# hermes-bedrock role allows.
+# Primary (trial from 2026-12-08, Josh's call): qwen4:35b-a3b on the rig.
+# ~13 GB on the GPU, ~23 GB in the rig's 32 GB RAM; ~40-60 tok/s warm, ~20s
+# cold load. To go back to Bedrock, set provider: bedrock and
+# default: us.anthropic.claude-sonnet-4-6.
 model:
-  provider: bedrock
-  default: us.anthropic.claude-sonnet-4-6
+  provider: custom:rig-ollama
+  default: qwen4:35b-a3b
 
 bedrock:
   region: us-east-1
@@ -22,7 +22,7 @@ providers:
     name: Ollama (gaming rig)
     api: http://10.100.10.96:11434/v1
     transport: chat_completions
-    default_model: gpt-oss:20b
+    default_model: qwen4:35b-a3b
     models:
       gpt-oss:20b:
         context_length: 65536
@@ -30,9 +30,18 @@ providers:
       # Only one model fits in VRAM at a time; switching costs a reload.
       qwen3.5:9b:
         context_length: 65536
+      # 37 GB MoE (~3B active). 32K is what fits next to Windows in 32 GB of
+      # RAM; Hermes's own prompt + tools is ~11K before any conversation.
+      qwen4:35b-a3b:
+        context_length: 32768
 
-# A Bedrock throttle/outage on the primary still gets an answer.
+# Rig off, Ollama down, or the request fails: Bedrock answers instead.
+# Credentials come from the boto3 default chain -> IMDS -> aws_signing_helper
+# sidecar (Roles Anywhere); use the us. inference profiles the hermes-bedrock
+# role allows (bare model IDs fail on-demand).
 fallback_providers:
+  - provider: bedrock
+    model: us.anthropic.claude-sonnet-4-6
   - provider: bedrock
     model: us.anthropic.claude-haiku-4-5-20251001-v1:0
 
@@ -47,10 +56,11 @@ auxiliary:
     provider: bedrock
     model: us.anthropic.claude-haiku-4-5-20251001-v1:0
     timeout: 120
-  # Titles are generated in the background; the rig is fine here.
+  # Titles are generated in the background. Same model as the primary, so
+  # the rig doesn't swap models (each swap is a reload).
   title_generation:
     provider: custom:rig-ollama
-    model: gpt-oss:20b
+    model: qwen4:35b-a3b
     timeout: 60
     fallback_chain:
       - provider: bedrock
