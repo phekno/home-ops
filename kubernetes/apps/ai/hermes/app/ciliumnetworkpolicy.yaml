@@ -49,13 +49,13 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # OIDC: auth.phekno.io resolves to envoy-internal's LB IP; socket-LB
-    # translates that to the envoy pods before policy is applied. SNI-limited
-    # so the gateway can't be used to reach other internal apps.
+    # OIDC: auth.phekno.io resolves to envoy-external's LB IP (10.100.50.151);
+    # the datapath translates that to the envoy-external pods before policy is
+    # applied. SNI-limited so the gateway can't reach other apps.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: network
-            gateway.networking.k8s.io/gateway-name: envoy-internal
+            gateway.networking.k8s.io/gateway-name: envoy-external
       toPorts:
         - ports:
             - port: "10443"
