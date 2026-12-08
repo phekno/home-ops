@@ -61,34 +61,24 @@ spec:
       memory: 4Gi
   monitoring:
     enablePodMonitor: true
-  backup:
-    retentionPolicy: 15d
-    barmanObjectStore: &barmanObjectStore
-      data:
-        compression: bzip2
-      wal:
-        compression: bzip2
-        maxParallel: 8
-      destinationPath: s3://phekno-home-k8s-pg/
-      # endpointURL: https://ba20be062ff7623f9d887afa37183c8f.r2.cloudflarestorage.com
-      # Note: serverName version needs to be inclemented
-      # when recovering from an existing cnpg cluster
-      serverName: postgres-v1
-      s3Credentials:
-        accessKeyId:
-          name: cloudnative-pg-secret
-          key: AWS_ACCESS_KEY_ID
-        secretAccessKey:
-          name: cloudnative-pg-secret
-          key: AWS_SECRET_ACCESS_KEY
-  # # Note: previousCluster needs to be set to the name of the previous
-  # # cluster when recovering from an existing cnpg cluster
+  # WAL archiving and base backups go through the Barman Cloud plugin to
+  # Backblaze B2 (see objectstore.yaml). serverName must be bumped when
+  # recovering from an existing cluster, as before.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: postgres-b2
+        serverName: postgres-v1
+  # # Recovery from B2: bump serverName above (e.g. postgres-v2) and set
+  # # previousCluster to the serverName being restored from.
   # bootstrap:
   #   recovery:
-  #     source: &previousCluster postgres-v20
-  # # Note: externalClusters is needed when recovering from an existing cnpg cluster
+  #     source: &previousCluster postgres-v1
   # externalClusters:
   #   - name: *previousCluster
-  #     barmanObjectStore:
-  #       <<: *barmanObjectStore
-  #       serverName: *previousCluster
+  #     plugin:
+  #       name: barman-cloud.cloudnative-pg.io
+  #       parameters:
+  #         barmanObjectName: postgres-b2
+  #         serverName: *previousCluster

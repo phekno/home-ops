@@ -5,6 +5,7 @@ metadata:
   name: minecraft-survival-datadir
   labels:
     recurring-job-group.longhorn.io/daily-backup: enabled
+    recurring-job.longhorn.io/source: enabled
 spec:
   accessModes: ["ReadWriteOnce"]
   resources:

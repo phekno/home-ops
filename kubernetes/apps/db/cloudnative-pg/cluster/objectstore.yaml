@@ -1,0 +1,55 @@
+---
+# Backblaze B2 application key scoped to the phekno-postgres-backup bucket only.
+# 1Password item "postgres-backup" holds BB_AWS_ACCESS_KEY_ID (keyID) and
+# BB_AWS_SECRET_ACCESS_KEY (applicationKey), same pattern as longhorn-backup.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: postgres-backup
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword
+  target:
+    name: postgres-backup
+    creationPolicy: Owner
+    template:
+      data:
+        AWS_ACCESS_KEY_ID: "{{ .BB_AWS_ACCESS_KEY_ID }}"
+        AWS_SECRET_ACCESS_KEY: "{{ .BB_AWS_SECRET_ACCESS_KEY }}"
+  dataFrom:
+    - extract:
+        key: postgres-backup
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/barmancloud.cnpg.io/objectstore_v1.json
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres-b2
+spec:
+  # Was 15d on AWS S3. B2 storage for a ~6 GB database is pennies, so keep
+  # a month of point-in-time recovery.
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://phekno-postgres-backup/
+    endpointURL: https://s3.us-west-004.backblazeb2.com
+    s3Credentials:
+      accessKeyId:
+        name: postgres-backup
+        key: AWS_ACCESS_KEY_ID
+      secretAccessKey:
+        name: postgres-backup
+        key: AWS_SECRET_ACCESS_KEY
+    data:
+      compression: bzip2
+    wal:
+      compression: bzip2
+      maxParallel: 8
+  instanceSidecarConfiguration:
+    env:
+      # boto3 >= 1.36 sends CRC32 integrity checksums by default, which some
+      # S3-compatible providers have rejected. Only send them when required.
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required

@@ -278,12 +278,12 @@ Webhook is configured in GitHub repository settings to send push events.
 ### 💾 Backups
 
 **PostgreSQL** (CloudNativePG):
-- Automated backups to Cloudflare R2: `s3://phekno-home-k8s-pg/`
+- Automated backups (Barman Cloud plugin) to Backblaze B2: `s3://phekno-postgres-backup/`
 - Retention: Managed by CloudNativePG backup policies
 - Recovery: Use CloudNativePG recovery procedures
 
 **Longhorn**:
-- Backup target: `s3://phekno-longhorn-backup@us-east-1/`
+- Backup target: Backblaze B2 `s3://phekno-longhorn-backup@us-west-004/` (7 daily + 4 weekly)
 - Manual backups: Via Longhorn UI at `longhorn.phekno.io`
 - Scheduled snapshots: Configured per-volume
 

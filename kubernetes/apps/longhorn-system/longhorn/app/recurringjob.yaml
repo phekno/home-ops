@@ -1,4 +1,12 @@
 ---
+# Both jobs target the daily-backup group. A PVC joins it with two labels:
+#   recurring-job-group.longhorn.io/daily-backup: enabled
+#   recurring-job.longhorn.io/source: enabled
+# Without the second one Longhorn does not copy the group label from the PVC
+# to the volume, and the volume is silently skipped. That is how the three
+# Minecraft worlds went unbacked-up despite carrying the group label.
+# Backed up on purpose: prowlarr, radarr, sonarr, sabnzbd, jellyfin,
+# jellyseerr, and the Minecraft worlds. Everything else is rebuildable.
 apiVersion: longhorn.io/v1beta2
 kind: RecurringJob
 metadata:
@@ -9,6 +17,20 @@ spec:
   task: backup
   groups:
     - daily-backup
-  retain: 1
-  concurrency: 1
+  retain: 7
+  concurrency: 2
+  labels: {}
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: weekly-backup
+  namespace: longhorn-system
+spec:
+  cron: "30 3 * * 0"
+  task: backup
+  groups:
+    - daily-backup
+  retain: 4
+  concurrency: 2
   labels: {}
