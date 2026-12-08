@@ -1,0 +1,26 @@
+---
+# Client cert for AWS IAM Roles Anywhere. The hermes-bedrock role trusts only
+# CN=hermes from the homelab-k8s trust anchor (phekno/k8s-aws-personal-infra).
+# aws_signing_helper re-reads the files on every credential refresh, so a
+# renewal needs no pod restart.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: hermes-rolesanywhere
+spec:
+  secretName: hermes-rolesanywhere
+  commonName: hermes
+  duration: 720h
+  renewBefore: 240h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages:
+    - digital signature
+    - client auth
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: aws-rolesanywhere
