@@ -33,12 +33,35 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           terminationGracePeriodSeconds: 60
         initContainers:
-          # The image's boot hook runs this via s6-setuidgid, which needs
-          # CAP_SETGID; non-root can't. Nothing to migrate on first boot.
-          config-migrate:
+          # A fresh Longhorn volume's root dir is root-owned (fsGroup only sets
+          # the group), and Hermes refuses a gateway control path it doesn't
+          # own ("unsafe_control_path"). Chown just the top dir; CAP_CHOWN only.
+          fix-ownership:
             image: &image
               repository: docker.io/nousresearch/hermes-agent
               tag: v1.0.0@sha256:0e964bd756f03328d591d12e5457259fdc494f014defc800dfe36798f9d392a8
+            command:
+              - /bin/sh
+              - -c
+              - >-
+                [ "$(stat -c %u /opt/data)" = 10000 ] ||
+                chown 10000:10000 /opt/data
+            resources:
+              requests: {cpu: 5m}
+              limits: {memory: 32Mi}
+            securityContext:
+              runAsUser: 0
+              runAsNonRoot: false
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+                add: ["CHOWN"]
+          # The image's boot hook runs this via s6-setuidgid, which needs
+          # CAP_SETGID; non-root can't. Nothing to migrate on first boot.
+          config-migrate:
+            dependsOn: [fix-ownership]
+            image: *image
             command:
               - /bin/sh
               - -c
@@ -161,6 +184,7 @@ spec:
           hermes:
             app: [{path: /opt/data}]
             config-migrate: [{path: /opt/data}]
+            fix-ownership: [{path: /opt/data}]
       config:
         type: configMap
         name: hermes-config
