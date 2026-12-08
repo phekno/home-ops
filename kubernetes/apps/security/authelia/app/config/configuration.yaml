@@ -101,6 +101,11 @@ access_control:
       policy: two_factor
       subject:
         - 'group:admins'
+    # Non-admins must not fall through to the one_factor catch-all for these.
+    # (Hermes's own OIDC client also denies non-admins; this is the outer gate.)
+    - domain:
+        - 'hermes.phekno.io'
+      policy: deny
     # Catch-all for authenticated internal services
     - domain:
         - '*.phekno.io'
