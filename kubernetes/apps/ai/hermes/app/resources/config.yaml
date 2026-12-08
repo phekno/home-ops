@@ -26,23 +26,28 @@ providers:
     models:
       gpt-oss:20b:
         context_length: 65536
+      # Newer, smaller Qwen to compare (/model custom:rig-ollama qwen3.5:9b).
+      # Only one model fits in VRAM at a time; switching costs a reload.
+      qwen3.5:9b:
+        context_length: 65536
 
 # A Bedrock throttle/outage on the primary still gets an answer.
 fallback_providers:
   - provider: bedrock
     model: us.anthropic.claude-haiku-4-5-20251001-v1:0
 
-# Cheap, repetitive side tasks go to the rig. If it's off, each falls back to
-# Haiku explicitly (an unreachable custom endpoint is a fallback-worthy error;
-# with model.provider set, Hermes never guesses OpenRouter etc.).
+# Side tasks. If the rig is off, Windows Firewall drops connections silently,
+# so a rig-backed task waits for its full timeout before its Haiku fallback
+# (measured 2026-12-08: titles ~69s, compression ~137s). With model.provider
+# set, Hermes never falls through to OpenRouter etc.
 auxiliary:
+  # Context compression summarises long conversations and blocks the chat
+  # while it runs, so it uses Haiku directly rather than waiting on the rig.
   compression:
-    provider: custom:rig-ollama
-    model: gpt-oss:20b
+    provider: bedrock
+    model: us.anthropic.claude-haiku-4-5-20251001-v1:0
     timeout: 120
-    fallback_chain:
-      - provider: bedrock
-        model: us.anthropic.claude-haiku-4-5-20251001-v1:0
+  # Titles are generated in the background; the rig is fine here.
   title_generation:
     provider: custom:rig-ollama
     model: gpt-oss:20b
