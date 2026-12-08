@@ -1,0 +1,70 @@
+---
+# Hermes gives whoever signs in a shell and holds Bedrock credentials.
+# Ingress only through envoy-internal. Egress is an allow-list: DNS, HTTPS to
+# the internet (Bedrock, Roles Anywhere/STS, Discord, general web: decided
+# 2026-12-08), Ollama on the rig, searxng, and Authelia for OIDC. egressDeny
+# keeps the shell off the rest of the LAN even if an allow is broadened later.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hermes
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hermes
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: network
+            gateway.networking.k8s.io/gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "9120"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEntities: [world]
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    - toCIDR: [10.100.10.96/32]
+      toPorts:
+        - ports:
+            - port: "11434"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: selfhosted
+            app.kubernetes.io/name: searxng
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # auth.phekno.io resolves to envoy-internal's LB IP; socket-LB translates
+    # that to the envoy pods before policy is applied.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: network
+            gateway.networking.k8s.io/gateway-name: envoy-internal
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+  egressDeny:
+    - toCIDRSet:
+        - cidr: 10.0.0.0/8
+          except:
+            - 10.42.0.0/16 # pods
+            - 10.43.0.0/16 # services
+            - 10.100.10.96/32 # Ollama (only 11434 is allowed above)
+        - cidr: 172.16.0.0/12
+        - cidr: 192.168.0.0/16
