@@ -1,0 +1,72 @@
+---
+# Private CA for AWS IAM Roles Anywhere. Deliberately separate from
+# letsencrypt-production: this root is registered as a Roles Anywhere trust
+# anchor in the personal AWS account, and every cert it signs can be
+# exchanged for AWS credentials (subject to each role's trust policy).
+#
+# The self-signed issuer exists only to mint the root below; nothing else
+# should reference it.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/clusterissuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: aws-rolesanywhere-selfsigned
+spec:
+  selfSigned: {}
+---
+# Root CA. Its public cert (ca.crt / tls.crt) is the trust anchor bundle in
+# Terraform. Notes:
+# - rotationPolicy: Never keeps the same key on renewal, so a renewed root
+#   still verifies client certs. A NEW key means updating the trust anchor.
+# - 10-year lifetime; cert-manager renews it 30 days before expiry.
+# - The key exists only in this Secret. If the cluster is rebuilt, a new root
+#   is minted and the trust anchor must be re-applied with the new PEM.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: aws-rolesanywhere-root
+spec:
+  isCA: true
+  commonName: phekno home-ops Roles Anywhere Root CA
+  subject:
+    organizations:
+      - phekno
+  secretName: aws-rolesanywhere-root
+  duration: 87600h # 10y
+  renewBefore: 720h # 30d
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  usages:
+    - cert sign
+    - crl sign
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: aws-rolesanywhere-selfsigned
+---
+# Issuer that workloads use for their Roles Anywhere client certs
+# (e.g. Certificate commonName: hermes). ClusterIssuer CA secrets are read
+# from the cert-manager namespace.
+#
+# Security note: anyone able to create a Certificate/CertificateRequest (or an
+# Ingress/Gateway with a cert-manager annotation) against this issuer can mint
+# e.g. CN=hermes and assume that role. As of 2026-12-08 only cluster-admin
+# identities (admins, Flux, headlamp-admin, longhorn-support-bundle) have that
+# RBAC, and they can already read the root key, so a ClusterIssuer adds no new
+# privilege. A namespaced Issuer would mean copying the root key into app
+# namespaces. When a second consumer appears (e.g. the proxmox-photos
+# cert, plan phase 5), add cert-manager approver-policy with a
+# CertificateRequestPolicy binding each CN to its namespace/ServiceAccount.
+# IAM trust policies must always pin aws:SourceArn (this trust anchor) and
+# aws:PrincipalTag/x509Subject/CN.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cert-manager.io/clusterissuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: aws-rolesanywhere
+spec:
+  ca:
+    secretName: aws-rolesanywhere-root
