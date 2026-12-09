@@ -40,19 +40,6 @@ endpoints:
     conditions:
       - "[CONNECTED] == true"
 
-  # Local LLM tier on the gaming rig (DHCP-reserved on Main). Not in the
-  # GatusEndpointDown alert groups on purpose: the rig is not always on, and
-  # Hermes falls back to Bedrock when it is down.
-  - name: Ollama (gaming rig)
-    group: local-ai
-    url: http://10.100.10.96:11434/api/tags
-    interval: 2m
-    client:
-      timeout: 10s
-    conditions:
-      - "[STATUS] == 200"
-      - "[BODY] == pat(*gpt-oss:20b*)"
-
 metrics: true
 
 storage:
