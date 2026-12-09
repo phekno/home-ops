@@ -163,8 +163,9 @@ spec:
     route:
       app:
         annotations:
-          # Behind Authelia ext-auth: an unauthenticated probe gets 401.
+          # Hermes's own sign-in gate: unauthenticated /api/* calls get 401.
           gatus.home-operations.com/endpoint: |-
+            url: "https://hermes.phekno.io/api/auth/me"
             conditions: ["[STATUS] == 401"]
         hostnames: ["hermes.phekno.io"]
         parentRefs:
