@@ -107,6 +107,12 @@ spec:
       # On first start it migrates the v8 state/cache layout in place.
       config:
         existingClaim: *app
+      # SQLite writes temp files here during schema migrations; without it the
+      # read-only root makes them fail with "disk I/O error".
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
       config-file:
         type: configMap
         name: recyclarr-configmap
