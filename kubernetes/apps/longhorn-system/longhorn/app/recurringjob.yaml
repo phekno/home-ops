@@ -1,5 +1,5 @@
 ---
-# Both jobs target the daily-backup group. A PVC joins it with two labels:
+# Both backup jobs target the daily-backup group. A PVC joins it with two labels:
 #   recurring-job-group.longhorn.io/daily-backup: enabled
 #   recurring-job.longhorn.io/source: enabled
 # Without the second one Longhorn does not copy the group label from the PVC
@@ -33,4 +33,23 @@ spec:
     - daily-backup
   retain: 4
   concurrency: 2
+  labels: {}
+---
+# Returns space from deleted files inside each volume to the node's disk.
+# fstrim.yaml then returns it from the node to the Proxmox SSD an hour later.
+# Volumes without their own job labels are in `default`; the backed-up ones may
+# only be in `daily-backup`. Both groups are needed to cover every volume.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: weekly-trim
+  namespace: longhorn-system
+spec:
+  cron: "0 8 * * 3"
+  task: filesystem-trim
+  groups:
+    - default
+    - daily-backup
+  retain: 0
+  concurrency: 1
   labels: {}

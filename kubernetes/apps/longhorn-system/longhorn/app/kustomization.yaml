@@ -6,6 +6,7 @@ resources:
 - ./externalsecret.yaml
 - ./grafanadashboard.yaml
 - ./recurringjob.yaml
+- ./fstrim.yaml
 - ./snapshot.yaml
 - ./httproute.yaml
 - ./networkpolicy.yaml

@@ -1,0 +1,173 @@
+---
+# Weekly trim of each node's disks, so Proxmox gets back the space freed inside
+# the VMs. Needs discard=on on the VM disks (set 2026-12-24 on 104, 105 and 106);
+# without it the storage SSD fills up with blocks nobody is using.
+# Runs an hour after the weekly-trim RecurringJob. One CronJob per node, spaced
+# out because all three VMs share the same SSDs. Add one for each new node.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fstrim-k8s-0
+  namespace: longhorn-system
+spec:
+  schedule: "0 9 * * 3"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: k8s-0
+          tolerations:
+            - operator: Exists
+          containers:
+            - name: fstrim
+              image: docker.io/library/busybox:1.38.0
+              command: ["sh", "-c", "fstrim -v /host/longhorn && fstrim -v /host/var"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["SYS_ADMIN"] # required by the FITRIM ioctl
+              volumeMounts:
+                - name: longhorn
+                  mountPath: /host/longhorn
+                  readOnly: true
+                - name: var
+                  mountPath: /host/var
+                  readOnly: true
+          volumes:
+            - name: longhorn
+              hostPath:
+                path: /var/mnt/longhorn
+                type: Directory
+            - name: var
+              hostPath:
+                path: /var
+                type: Directory
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fstrim-k8s-1
+  namespace: longhorn-system
+spec:
+  schedule: "20 9 * * 3"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: k8s-1
+          tolerations:
+            - operator: Exists
+          containers:
+            - name: fstrim
+              image: docker.io/library/busybox:1.38.0
+              command: ["sh", "-c", "fstrim -v /host/longhorn && fstrim -v /host/var"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["SYS_ADMIN"] # required by the FITRIM ioctl
+              volumeMounts:
+                - name: longhorn
+                  mountPath: /host/longhorn
+                  readOnly: true
+                - name: var
+                  mountPath: /host/var
+                  readOnly: true
+          volumes:
+            - name: longhorn
+              hostPath:
+                path: /var/mnt/longhorn
+                type: Directory
+            - name: var
+              hostPath:
+                path: /var
+                type: Directory
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fstrim-k8s-2
+  namespace: longhorn-system
+spec:
+  schedule: "40 9 * * 3"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector:
+            kubernetes.io/hostname: k8s-2
+          tolerations:
+            - operator: Exists
+          containers:
+            - name: fstrim
+              image: docker.io/library/busybox:1.38.0
+              command: ["sh", "-c", "fstrim -v /host/longhorn && fstrim -v /host/var"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  memory: 64Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["SYS_ADMIN"] # required by the FITRIM ioctl
+              volumeMounts:
+                - name: longhorn
+                  mountPath: /host/longhorn
+                  readOnly: true
+                - name: var
+                  mountPath: /host/var
+                  readOnly: true
+          volumes:
+            - name: longhorn
+              hostPath:
+                path: /var/mnt/longhorn
+                type: Directory
+            - name: var
+              hostPath:
+                path: /var
+                type: Directory
